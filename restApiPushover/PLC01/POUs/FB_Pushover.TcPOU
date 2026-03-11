@@ -6,7 +6,7 @@ VAR_INPUT
     bSend                : BOOL;
     sToken               : STRING(30);
 	sUser				 : STRING(30);
-	sMessage			 : STRING(180);
+	sMessage			 : STRING(512);
 	sDevice				 : STRING(20);
 	sTitle				 : STRING(20);
 	iPriority			 : DINT;
@@ -28,8 +28,7 @@ VAR
     bGetContentResult    : BOOL;
     sContent             : STRING(511);
     sSend                : STRING(511);
-    
-    bGetJsonResult       : BOOL;
+
     jsonDoc              : SJsonValue;
     jsonVal              : SJsonValue;
     sResultValue         : STRING;
@@ -40,72 +39,68 @@ VAR
     nErrCount            : UDINT;
     
     fbTimer              : TON;
-    bLightOn             : BOOL;
 	iResponseStatus		 : DINT;
 END_VAR
 
 ]]></Declaration>
     <Implementation>
-      <ST><![CDATA[RisingEdge(CLK:= bSend );
+      <ST><![CDATA[RisingEdge(CLK:= bSend);
 CASE nState OF
-0:    
+0:
+    IF RisingEdge.Q THEN
         fbJsonWriter.StartObject();
-		fbJsonWriter.AddKeyString('token',sToken );
-        fbJsonWriter.AddKeyString('user',sUser);
-		IF LEN(sTitle) <> 0 THEN
-		fbJsonWriter.AddKeyString('title', sTitle);
-		END_IF
-		IF LEN(sDevice) <> 0 THEN
-		fbJsonWriter.AddKeyString('device', sDevice);	
-		END_IF
-		fbJsonWriter.AddKeyNumber('priority', iPriority);
+        fbJsonWriter.AddKeyString('token', sToken);
+        fbJsonWriter.AddKeyString('user', sUser);
+        IF LEN(sTitle) <> 0 THEN
+            fbJsonWriter.AddKeyString('title', sTitle);
+        END_IF
+        IF LEN(sDevice) <> 0 THEN
+            fbJsonWriter.AddKeyString('device', sDevice);
+        END_IF
+        fbJsonWriter.AddKeyNumber('priority', iPriority);
         fbJsonWriter.AddKeyString('message', sMessage);
         fbJsonWriter.EndObject();
-        sSend:=fbJsonWriter.GetDocument();
-        fbJsonWriter.ResetDocument();	
-		fbRequest.sContentType := 'application/json';
+        sSend := fbJsonWriter.GetDocument();
+        fbJsonWriter.ResetDocument();
+        fbRequest.sContentType := 'application/json';
 
-    IF RisingEdge.Q THEN 
-
-		IF fbRequest.SendRequest(sUri:='https://api.pushover.net/1/messages.json', fbClient:=fbClient, eRequestType:=ETcIotHttpRequestType.HTTP_POST, 
-            pContent:=ADR(sSend), nContentSize:=LEN2(ADR(sSend)), 0) THEN                
-            nState:= 1;
-            nReqCount:= nReqCount+1;
-            bBusy:= TRUE;
-            bError:= FALSE;
-        END_IF  
-	END_IF
+        IF fbRequest.SendRequest(sUri:='https://api.pushover.net/1/messages.json', fbClient:=fbClient, eRequestType:=ETcIotHttpRequestType.HTTP_POST,
+            pContent:=ADR(sSend), nContentSize:=LEN2(ADR(sSend)), 0) THEN
+            nState := 1;
+            nReqCount := nReqCount + 1;
+            bBusy := TRUE;
+            bError := FALSE;
+            fbTimer(IN:=FALSE);
+        END_IF
+    END_IF
 1:
-    IF NOT fbRequest.bBusy THEN
-        bError:= TRUE;
-        IF NOT fbRequest.bError THEN                 
-            bGetContentResult:= fbRequest.GetContent(pContent:= ADR(sContent), nContentSize:= SIZEOF(sContent), bSetNullTermination:= TRUE);
+    fbTimer(IN:=TRUE, PT:=T#15S);
+    IF NOT fbRequest.bBusy OR fbTimer.Q THEN
+        bError := TRUE;
+        IF NOT fbTimer.Q AND NOT fbRequest.bError THEN
+            bGetContentResult := fbRequest.GetContent(pContent:=ADR(sContent), nContentSize:=SIZEOF(sContent), bSetNullTermination:=TRUE);
             IF fbRequest.nStatusCode >= 200 AND fbRequest.nStatusCode < 300 THEN
-                bGetJsonResult:= FALSE;
-                jsonDoc:= fbRequest.GetJsonDomContent(fbJson);
+                jsonDoc := fbRequest.GetJsonDomContent(fbJson);
                 IF jsonDoc <> 0 THEN
                     IF fbJson.HasMember(jsonDoc, 'status') THEN
-                        jsonVal:= fbJson.FindMember(jsonDoc, 'status');
+                        jsonVal := fbJson.FindMember(jsonDoc, 'status');
                         iResponseStatus := fbJson.GetInt(jsonVal);
                         IF iResponseStatus = 1 THEN
-                            nValidResCount:= nValidResCount+1;
-                            bError:= FALSE;
+                            nValidResCount := nValidResCount + 1;
+                            bError := FALSE;
                         END_IF
-                    END_IF		
-
-					; // do something with status response
-                    //nValidResCount:= nValidResCount+1;
-                    //bError:= FALSE;    
-                END_IF                            
-                nResCount:= nResCount+1;            
+                    END_IF
+                END_IF
+                nResCount := nResCount + 1;
             END_IF
         END_IF
-        nState:= 0;
-        bBusy:= FALSE;
+        fbTimer(IN:=FALSE);
+        nState := 0;
+        bBusy := FALSE;
         IF bError THEN
-            nErrCount:= nErrCount+1;
+            nErrCount := nErrCount + 1;
         END_IF
-    END_IF      
+    END_IF
 END_CASE]]></ST>
     </Implementation>
     <LineIds Name="FB_Pushover">
