@@ -9,21 +9,22 @@ VAR
     fbHttpPostPushover            : FB_Pushover;
 	sMyToken               		   : STRING(30) := 'azggdmmagry5dgeskpoj2m8tgrk4w2';
 	sMyUser				 		   : STRING(30) := 'uaeadvuczqtdh4dftqornb8i5cn79e';
-	sMyMessage			 		   : STRING(180);
+	sMyMessage			 		   : STRING(512);
 	sMyDevice				 	   : STRING(20) ;
 	sMyTitle				       : STRING(20);
-	
+	iMyPriority				       : DINT := 0;
+
 END_VAR
 ]]></Declaration>
     <Implementation>
       <ST><![CDATA[//init client parameters at startup
 IF NOT fbHttpClientPushover.bConfigured THEN
-    fbHttpClientPushover.nHostPort:= 80;
+    fbHttpClientPushover.nHostPort:= 443;
     fbHttpClientPushover.stTLS.bNoServerCertCheck:= FALSE;
 END_IF
 
 IF fbHttpClientPushover.bConfigured THEN
-    fbHttpPostPushover(bSend:=bPostPushover, fbClient:=fbHttpClientPushover, sToken := sMyToken, sUser := sMyUser, sMessage :=sMyMessage, sDevice := sMyDevice, sTitle:= sMyTitle, iPriority := -1 );
+    fbHttpPostPushover(bSend:=bPostPushover, fbClient:=fbHttpClientPushover, sToken := sMyToken, sUser := sMyUser, sMessage :=sMyMessage, sDevice := sMyDevice, sTitle:= sMyTitle, iPriority := iMyPriority );
 END_IF
 
 fbHttpClientPushover.Execute();
